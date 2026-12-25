@@ -1,0 +1,33 @@
+MISE EN LIGNE DE READYFICHE (ordinateur avec Node.js)
+
+1. Décompressez ce dossier et ouvrez un terminal dedans.
+2. npx wrangler login
+3. npx wrangler kv namespace create readyfiche
+   Copiez l'identifiant (id) affiché et collez-le dans wrangler.toml à la place de COLLEZ_ICI_L_IDENTIFIANT.
+4. npx wrangler deploy
+5. npx wrangler secret put FEDAPAY_SECRET_KEY    (d'abord la clé de test sk_sandbox_...)
+6. Ouvrez l'adresse affichée et faites un achat de test, puis passez à la clé sk_live_...
+
+L'offre GRATUITE de Cloudflare suffit.
+Limites : PDF de 25 Mo au maximum, 1 Go au total pour les fiches déposées.
+Une modification dans l'admin peut mettre une minute à apparaître.
+
+ESPACE ADMIN : votre-adresse/admin (ou le lien « Administration » en bas du site). Code : 1996
+  Pour un code plus sûr, sans toucher aux fichiers : npx wrangler secret put ADMIN_PASSWORD
+
+CODES AVANT PAIEMENT
+  Votre code gratuit personnel est dans worker.js. Pour le changer : npx wrangler secret put FREE_CODE
+  Les codes de réduction des clients se créent dans l'espace admin.
+
+ACHAT À CRÉDIT
+  Créez dans l'admin un code de type « Crédit » (un code par client de préférence).
+  Le client paie 50 %, reçoit ses fiches, puis paie le solde depuis sa page de commande.
+  Le tableau des ventes affiche son téléphone, son matricule et son NPI : protégez l'admin avec un code long
+  (npx wrangler secret put ADMIN_PASSWORD).
+
+FICHIER MÉTA JSON (un objet, ou une liste d'objets)
+  { "fichier": "maths_ce1.pdf", "classe": "CE1", "matiere": "Mathématique", "prix": 3500 }
+  classe : Maternelle, CI, CP, CE1, CE2, CM1 ou CM2.
+  Même classe et même matière qu'un pack existant = ce pack est remplacé.
+
+NE METTEZ JAMAIS la clé secrète FedaPay dans un fichier partagé ou dans une discussion.

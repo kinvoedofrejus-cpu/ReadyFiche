@@ -1,0 +1,22 @@
+name = "readyfiche"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+# Stockage des fiches ajoutées depuis l'espace admin (offre gratuite)
+[[kv_namespaces]]
+binding = "FICHES"
+id = "COLLEZ_ICI_L_IDENTIFIANT"
+
+# Un seul téléchargement par fiche
+[[durable_objects.bindings]]
+name = "VERROU"
+class_name = "Verrou"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Verrou"]
