@@ -10,7 +10,7 @@ run_worker_first = true
 # Stockage des fiches ajoutées depuis l'espace admin (offre gratuite)
 [[kv_namespaces]]
 binding = "FICHES"
-id = "COLLEZ_ICI_L_IDENTIFIANT"
+id = "55907d891a66494e8b6de776b0cd5561"
 
 # Un seul téléchargement par fiche
 [[durable_objects.bindings]]
