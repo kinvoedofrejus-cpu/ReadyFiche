@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ReadyFiche — espace admin</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px/1.5 Poppins,system-ui,sans-serif;background:#f6f8ff;color:#0a1548;padding:0 14px 40px}
+main{max-width:760px;margin:auto}
+h1{font-size:1.35rem;margin:18px 0}h1 b{color:#ff6b00}h2{font-size:1.05rem;margin-bottom:8px}
+.bloc{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 6px 18px rgba(10,21,72,.07);animation:in .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes in{from{opacity:0;transform:translateY(16px)}}
+input,select,button{font:inherit;font-size:16px;color:inherit;border:1.5px solid #c9d2f2;border-radius:10px;padding:9px 12px;background:#fff;max-width:100%}
+button{background:#0a2fb3;border-color:#0a2fb3;color:#fff;font-weight:600;cursor:pointer;font-size:14px}
+button.alt{background:#fff;color:#0a2fb3}button:disabled{opacity:.5}
+label{display:block;font-weight:600;margin:10px 0 4px}
+.ligne{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lot{border-top:1px solid #e3e8fa;padding:10px 0}.lot input[type=text]{flex:1 1 160px}.lot input[type=number]{width:110px}
+.etat{font-size:.8rem;margin-top:4px}.ok{color:#137a3c}.ko{color:#b3261e}
+.pack{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid #e3e8fa;padding:9px 0}.pack span{flex:1 1 180px}.pack input{width:104px}.pack.off span{opacity:.4;text-decoration:line-through}
+#lien{white-space:pre-wrap;word-break:break-all}
+code{font-size:.78rem;background:#eef1fc;border-radius:8px;display:block;padding:10px;overflow-x:auto;white-space:pre}
+.chiffres{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:8px}.chiffres div{background:#0a1548;color:#fff;border-radius:12px;padding:10px 12px;font-size:.75rem}.chiffres b{display:block;font-size:1.15rem;color:#ffbc0d}
+.cmd{border-top:1px solid #e3e8fa;padding:9px 0;display:flex;justify-content:space-between;gap:10px;font-size:.82rem}.cmd small{display:block;color:#5a648f;overflow-wrap:anywhere}.cmd>:last-child{text-align:right;white-space:nowrap}.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:5px}.actions a{color:#137a3c;font-weight:600}.actions button{padding:5px 9px;font-size:.75rem}
+[hidden]{display:none!important}
+h3{margin-top:14px;font-size:.95rem;color:#ff6b00}
+.pack{display:grid;grid-template-columns:minmax(0,1fr) 84px 92px}.pack span{overflow-wrap:anywhere}.pack input{width:100%}.pack button{padding:9px 6px}
+</style>
+</head>
+<body>
+<main>
+<h1>Ready<b>Fiche</b> · espace admin</h1>
+<form class="bloc" id="entree"><h2>Connexion</h2><div class="ligne"><input type="password" id="mdp" placeholder="Code admin" inputmode="numeric" autocomplete="current-password" required><button>Entrer</button></div><p class="etat ko" id="refus"></p></form>
+<div id="espace" hidden>
+ <section class="bloc"><h2>Tableau des ventes</h2>
+  <div class="chiffres" id="chiffres"></div>
+  <div class="ligne" style="margin:10px 0"><select id="filtre" aria-label="Filtrer les commandes"><option value="approved">Ventes payées</option><option value="gratuit">Commandes gratuites</option><option value="attente">Non payées</option><option value="credit">Crédits à solder</option><option value="">Toutes</option></select><button class="alt" id="actualiser">Actualiser</button><button class="alt" id="exporter">Exporter (Excel)</button></div>
+  <div id="ventes"></div><p class="etat" id="vbilan" role="status"></p></section>
+ <section class="bloc"><h2>Déposer des fiches</h2>
+  <label for="pdfs">Fichiers PDF</label><input type="file" id="pdfs" accept="application/pdf,.pdf" multiple>
+  <label for="metas">Fichiers méta JSON</label><input type="file" id="metas" accept="application/json,.json" multiple>
+  <p class="etat">Chaque JSON est associé au PDF de même nom, ou au nom indiqué dans « fichier ». Sans JSON, remplissez les champs à la main.</p>
+  <code>{ "fichier": "maths_ce1.pdf", "classe": "CE1",
+  "matiere": "Mathématique", "prix": 3500 }</code>
+  <div id="lots"></div>
+  <button id="publier" hidden style="margin-top:10px">Publier</button>
+ </section>
+ <section class="bloc"><h2>Débloquer une commande</h2><p class="etat">Si un client a perdu son fichier, saisissez son numéro de commande (RF-…). Il figure sur sa page de téléchargement et dans la transaction FedaPay. Vous obtenez son lien, à lui renvoyer.</p><div class="ligne" style="margin-top:8px"><input type="text" id="ref" placeholder="RF-…" aria-label="Numéro de commande"><button id="debloquer">Débloquer</button></div><p class="etat" id="rep" role="status"></p><div id="retour" hidden><code id="lien"></code><button id="copier" style="margin-top:8px">Copier le lien</button></div></section>
+ <section class="bloc"><h2>Codes de réduction</h2><p class="etat">Le client saisit le code avant de payer. 100 % = gratuit. Un code « crédit » lui permet de payer 50 % et de recevoir toutes les fiches.</p>
+  <div class="ligne" style="margin-top:8px"><input type="text" id="cnom" placeholder="Code (ex. NOEL20)" aria-label="Code" maxlength="20" autocapitalize="characters"><select id="ctype" aria-label="Type"><option value="pct">Réduction en %</option><option value="fixe">Réduction en F</option><option value="credit">Crédit (acompte 50 %)</option></select><input type="number" id="cval" placeholder="Valeur" min="1" aria-label="Valeur" style="width:100px"></div>
+  <div class="ligne" style="margin-top:8px"><input type="number" id="cmax" placeholder="Utilisations max" min="1" aria-label="Nombre d'utilisations maximum" style="width:170px"><label for="cfin" style="margin:0">Valable jusqu'au</label><input type="date" id="cfin"><button id="creer">Créer le code</button></div>
+  <p class="etat">Laissez « utilisations » et « date » vides pour un code sans limite.</p><p class="etat" id="cbilan" role="status"></p><div id="codes"></div></section>
+ <section class="bloc"><h2>Prix des fiches (F CFA)</h2><p class="etat">Modifiez les montants, puis enregistrez.</p><div id="liste"></div><button id="tous" style="margin-top:12px;width:100%">Enregistrer les prix</button><p class="etat" id="bilan" role="status"></p></section>
+</div>
+</main>
+<script type="module">
+// bibliothèques PDF chargées seulement au moment de publier
+let pdfjs, preparerPdf;
+async function outils() {
+  pdfjs = await import('/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+  preparerPdf = (await import('/preparer.js')).preparer;
+}
+const $ = s => document.querySelector(s);
+const CLASSES = ['Maternelle','CI','CP','CE1','CE2','CM1','CM2'];
+let mdp = '', packs = {}, lots = [];
+const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// Fichier ouvert seul (hors ligne) : démonstration de l'écran, rien n'est enregistré
+const demo = location.protocol === 'file:' ? {"CE1-0": {"prix": 3500, "titre": "Mathématique CE1"}, "CE1-1": {"prix": 3500, "titre": "Français complet CE1"}, "CE1-2": {"prix": 2500, "titre": "Éducation sociale CE1"}, "CE1-3": {"prix": 1500, "titre": "EST CE1"}, "CE1-4": {"prix": 2500, "titre": "EPS CE1"}, "CE1-5": {"prix": 2500, "titre": "Éducation artistique CE1"}, "CE2-0": {"prix": 3500, "titre": "Mathématique CE2"}, "CE2-1": {"prix": 2500, "titre": "Français 1 CE2"}, "CE2-2": {"prix": 2500, "titre": "Français 2 CE2"}, "CE2-3": {"prix": 3500, "titre": "Français 3 CE2"}, "CE2-4": {"prix": 2500, "titre": "Éducation sociale CE2"}, "CE2-5": {"prix": 1500, "titre": "EST CE2"}, "CE2-6": {"prix": 2500, "titre": "EPS CE2"}, "CM1-0": {"prix": 3500, "titre": "Mathématique CM1"}, "CM1-1": {"prix": 2500, "titre": "Français 1 CM1"}, "CM1-2": {"prix": 2500, "titre": "Français 2 CM1"}, "CM1-3": {"prix": 3500, "titre": "Français 3 CM1"}, "CM1-4": {"prix": 3500, "titre": "Éducation sociale CM1"}, "CM1-5": {"prix": 1500, "titre": "EST CM1"}, "CM1-6": {"prix": 1500, "titre": "EPS CM1"}, "CM1-7": {"prix": 3500, "titre": "Éducation artistique CM1"}, "CM2-0": {"prix": 3500, "titre": "Mathématique CM2"}, "CM2-1": {"prix": 2500, "titre": "Français 1 CM2"}, "CM2-2": {"prix": 2500, "titre": "Français 2 CM2"}, "CM2-3": {"prix": 2500, "titre": "Français 3 CM2"}, "CM2-4": {"prix": 3500, "titre": "Éducation sociale CM2"}, "CM2-5": {"prix": 1500, "titre": "EST CM2"}, "CM2-6": {"prix": 1500, "titre": "EPS CM2"}, "CM2-7": {"prix": 2500, "titre": "Éducation artistique CM2"}} : null;
+const demoCodes = [];
+const demoVentes = [
+  { ref: 'RF-exemple-1', date: new Date().toISOString(), nom: 'Exemple Client', packs: ['Mathématique CE1', 'EST CE1'], total: 5000, montant: 4000, code: 'NOEL20', statut: 'approved' },
+  { ref: 'RF-exemple-2', date: new Date().toISOString(), nom: 'Exemple en attente', packs: ['EPS CI'], total: 500, montant: 500, code: '', statut: 'pending' }];
+async function api(chemin, init = {}) {
+  if (demo) {
+    if (chemin === 'ventes') return demoVentes;
+    if (chemin === 'codes') {
+      if (!init.method) return demoCodes;
+      const d = JSON.parse(init.body); d.code = d.code.trim().toUpperCase();
+      const i = demoCodes.findIndex(x => x.code === d.code); if (i >= 0) demoCodes.splice(i, 1);
+      if (init.method === 'POST') demoCodes.push({ ...d, v: +d.v, utilise: 0 });
+      return {};
+    }
+    if (chemin === 'liste') return demo;
+    if (chemin === 'prix') { for (const [i, v] of Object.entries(JSON.parse(init.body))) demo[i].prix = +v; return {}; }
+    if (chemin.startsWith('pack') && JSON.parse(init.body).masque !== undefined) { const i = chemin.split('=')[1]; demo[i].masque = JSON.parse(init.body).masque; return {}; }
+    throw new Error('Démonstration : le dépôt fonctionne une fois le site en ligne.');
+  }
+  const r = await fetch('/api/admin/' + chemin, { ...init, headers: { 'x-admin': encodeURIComponent(mdp) } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.erreur || 'Erreur ' + r.status);
+  return d;
+}
+async function charger() {
+  packs = await api('liste');
+  const classe = x => x.titre.split(' ').pop();
+  $('#liste').innerHTML = CLASSES.map(c => {
+    const l = Object.entries(packs).filter(([, x]) => classe(x) === c);
+    return l.length ? `<h3>${c}</h3>` + l.map(([id, x]) => `<div class="pack ${x.masque ? 'off' : ''}" data-id="${id}"><span>${esc(x.titre)}</span><input type="number" inputmode="numeric" value="${x.prix}" data-avant="${x.prix}" min="100" step="100" aria-label="Prix de ${esc(x.titre)}"><button class="alt" data-a="masque">${x.masque ? 'Afficher' : 'Masquer'}</button></div>`).join('') : '';
+  }).join('');
+}
+let registre = [];
+const f = n => Number(n).toLocaleString('fr-FR') + ' F';
+const jour = d => new Date(d).toLocaleDateString('fr-CA', { timeZone: 'Africa/Porto-Novo' });
+const quand = d => new Date(d).toLocaleString('fr-FR', { timeZone: 'Africa/Porto-Novo', dateStyle: 'short', timeStyle: 'short' });
+const etatVente = v => v.statut !== 'approved' ? (v.statut === 'pending' ? 'En attente' : 'Non abouti') : v.credit && !v.solde ? 'Acompte payé' : v.montant ? 'Payé' : 'Gratuit';
+const doit = v => v.credit && v.statut === 'approved' && !v.solde;
+// argent réellement reçu : acompte à la commande, solde à sa date de règlement
+const recettes = () => registre.filter(v => v.statut === 'approved' && v.montant).flatMap(v => [{ date: v.date, montant: v.montant }, ...(v.solde ? [{ date: v.soldeDate, montant: v.reste, suite: true }] : [])]);
+const filtrees = () => registre.filter(v => { const k = $('#filtre').value; if (k === 'credit') return doit(v); return !k || (k === 'approved' ? v.statut === 'approved' && v.montant : k === 'gratuit' ? v.statut === 'approved' && !v.montant : v.statut !== 'approved'); });
+function whatsapp(v) {
+  const t = v.tel.length === 10 || v.tel.length === 8 ? '229' + v.tel : v.tel;
+  const msg = `Bonjour ${v.nom}, il vous reste ${f(v.reste)} à payer sur votre commande ReadyFiche ${v.ref}. Vous pouvez régler ici : ${v.lien}`;
+  return `https://wa.me/${t}?text=${encodeURIComponent(msg)}`;
+}
+function identite(v) {
+  return `<small>Tél. ${esc(v.tel)}${v.matricule ? ' · Matricule ' + esc(v.matricule) : ''}${v.npi ? ' · NPI ' + esc(v.npi) : ''}</small>
+  <small>${v.solde ? 'Solde réglé le ' + quand(v.soldeDate) : v.statut === 'approved' ? 'Reste à payer : ' + f(v.reste) : 'Acompte non payé'}</small>
+  <span class="actions">${doit(v) ? `<a href="${esc(whatsapp(v))}" target="_blank" rel="noopener">Relancer sur WhatsApp</a><button class="alt" data-solde="regle" data-ref="${esc(v.ref)}">Solde reçu</button>` : ''}${v.solde && (v.npi || v.matricule) ? `<button class="alt" data-solde="effacer" data-ref="${esc(v.ref)}">Effacer NPI et matricule</button>` : ''}</span>`;
+}
+$('#ventes').onclick = async e => {
+  const b = e.target.closest('[data-solde]'); if (!b) return;
+  if (!confirm(b.dataset.solde === 'regle' ? 'Confirmez-vous avoir reçu le solde de ce client ?' : 'Effacer définitivement le NPI et le matricule ?')) return;
+  try { await api('solde', { method: 'POST', body: JSON.stringify({ ref: b.dataset.ref, action: b.dataset.solde }) }); await chargerVentes(); }
+  catch (err) { $('#vbilan').textContent = err.message; }
+};
+function montrerVentes() {
+  const payees = recettes(), auj = jour(Date.now()), somme = l => l.reduce((s, v) => s + v.montant, 0);
+  $('#chiffres').innerHTML = [['Aujourd\'hui', payees.filter(v => jour(v.date) === auj)], ['Ce mois', payees.filter(v => jour(v.date).slice(0, 7) === auj.slice(0, 7))], ['Total', payees]]
+    .map(([t, l]) => { const n = l.filter(v => !v.suite).length; return `<div>${t}<b>${f(somme(l))}</b>${n} vente${n > 1 ? 's' : ''}</div>`; }).join('')
+    + `<div>Reste dû<b>${f(registre.filter(doit).reduce((s, v) => s + v.reste, 0))}</b>${registre.filter(doit).length} crédit(s)</div>`;
+  const l = filtrees();
+  $('#ventes').innerHTML = l.slice(0, 100).map(v => `<div class="cmd"><div><b>${esc(v.nom)}</b><small>${quand(v.date)} · ${esc(v.ref)}</small><small>${esc(v.packs.join(', '))}</small>${v.credit ? identite(v) : ''}</div><div><b>${f(v.montant + (v.solde ? v.reste : 0))}</b><small class="${v.statut === 'approved' ? 'ok' : ''}">${etatVente(v)}${v.code ? ' · ' + esc(v.code) : ''}</small></div></div>`).join('') || '<p class="etat">Aucune commande à afficher.</p>';
+  $('#vbilan').textContent = l.length > 100 ? `Les 100 dernières sur ${l.length}. L'export les contient toutes.` : '';
+}
+async function chargerVentes() { registre = await api('ventes'); montrerVentes(); }
+$('#filtre').onchange = montrerVentes;
+$('#actualiser').onclick = () => chargerVentes().catch(e => { $('#vbilan').textContent = e.message; });
+$('#exporter').onclick = () => {
+  // l'apostrophe empêche Excel d'exécuter un nom commençant par = + - @
+  const c = t => '"' + String(t).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"';
+  const lignes = [['Date', 'Commande', 'Client', 'Packs', 'Prix', 'Montant reçu', 'Reste dû', 'Code', 'État', 'Téléphone', 'Matricule', 'NPI'], ...filtrees().map(v => [quand(v.date), v.ref, v.nom, v.packs.join(', '), v.total, v.statut === 'approved' ? v.montant + (v.solde ? v.reste : 0) : 0, doit(v) ? v.reste : 0, v.code, etatVente(v), v.tel || '', v.matricule || '', v.npi || ''])];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + lignes.map(l => l.map(c).join(';')).join('\r\n')], { type: 'text/csv' }));
+  a.download = `ventes-readyfiche-${jour(Date.now())}.csv`; a.click();
+};
+async function chargerCodes() {
+  const l = await api('codes');
+  $('#codes').innerHTML = l.map(x => `<div class="pack" style="grid-template-columns:minmax(0,1fr) 104px"><span><b>${esc(x.code)}</b> · ${x.type === 'credit' ? 'Crédit' : x.type === 'pct' ? x.v + ' %' : x.v + ' F'} · utilisé ${x.utilise}${x.max ? ' / ' + x.max : ''}${x.fin ? ' · jusqu\'au ' + esc(x.fin.split('-').reverse().join('/')) : ''}</span><button class="alt" data-suppr="${esc(x.code)}">Supprimer</button></div>`).join('') || '<p class="etat">Aucun code pour le moment.</p>';
+}
+const direCode = (t, k = '') => { $('#cbilan').textContent = t; $('#cbilan').className = 'etat ' + k; };
+$('#ctype').onchange = () => { const c = $('#ctype').value === 'credit'; $('#cval').hidden = c; $('#cmax').value = c ? 1 : ''; };
+$('#creer').onclick = async () => {
+  try {
+    const code = $('#cnom').value.trim().toUpperCase();
+    if (!/^[A-Z0-9-]{3,20}$/.test(code)) throw new Error('Code : 3 à 20 lettres, chiffres ou tirets, sans espace.');
+    if ($('#ctype').value !== 'credit' && (!(+$('#cval').value >= 1) || ($('#ctype').value === 'pct' && +$('#cval').value > 100))) throw new Error('Indiquez une réduction (1 à 100 %, ou un montant en F).');
+    await api('codes', { method: 'POST', body: JSON.stringify({ code, type: $('#ctype').value, v: $('#cval').value, max: $('#cmax').value || null, fin: $('#cfin').value || null }) });
+    await chargerCodes(); direCode(`Code ${code} enregistré. Actif dans une minute environ.`, 'ok'); $('#cnom').value = $('#cval').value = $('#cmax').value = $('#cfin').value = ''; $('#cval').hidden = false; $('#ctype').value = 'pct';
+  } catch (e) { direCode(e.message, 'ko'); }
+};
+$('#codes').onclick = async e => {
+  const b = e.target.closest('[data-suppr]'); if (!b || !confirm('Supprimer le code ' + b.dataset.suppr + ' ?')) return;
+  try { await api('codes', { method: 'DELETE', body: JSON.stringify({ code: b.dataset.suppr }) }); await chargerCodes(); direCode('Code supprimé.', 'ok'); }
+  catch (err) { direCode(err.message, 'ko'); }
+};
+$('#debloquer').onclick = async () => {
+  try { const c = await api('debloquer', { method: 'POST', body: JSON.stringify({ ref: $('#ref').value }) }); $('#lien').textContent = c.lien; $('#retour').hidden = false; $('#rep').textContent = `Commande de ${c.nom} débloquée. Envoyez-lui ce lien :`; $('#rep').className = 'etat ok'; }
+  catch (e) { $('#retour').hidden = true; $('#rep').textContent = e.message; $('#rep').className = 'etat ko'; }
+};
+$('#copier').onclick = () => navigator.clipboard.writeText($('#lien').textContent).then(() => $('#copier').textContent = 'Lien copié');
+$('#tous').onclick = async () => {
+  const changes = {};
+  for (const i of document.querySelectorAll('.pack input')) if (i.value !== i.dataset.avant) changes[i.closest('.pack').dataset.id] = i.value;
+  const n = Object.keys(changes).length, dire = (t, k) => { $('#bilan').textContent = t; $('#bilan').className = 'etat ' + k; };
+  if (!n) return dire('Aucun montant modifié.', '');
+  $('#tous').disabled = true;
+  try {
+    await api('prix', { method: 'POST', body: JSON.stringify(changes) });
+    for (const [id, v] of Object.entries(changes)) { const i = document.querySelector(`.pack[data-id="${id}"] input`); i.dataset.avant = v; packs[id].prix = +v; }
+    dire(`${n} prix enregistré${n > 1 ? 's' : ''}. Visible sur le site dans une minute environ.`, 'ok');
+  } catch (e) { dire(e.message, 'ko'); }
+  $('#tous').disabled = false;
+};
+$('#entree').onsubmit = async e => {
+  e.preventDefault(); mdp = $('#mdp').value; $('#refus').textContent = '';
+  try { await charger(); await chargerCodes(); await chargerVentes(); $('#entree').hidden = true; $('#espace').hidden = false; }
+  catch (err) { $('#refus').textContent = err.message; }
+};
+$('#liste').onclick = async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const l = b.closest('.pack'), id = l.dataset.id;
+  const corps = { masque: !packs[id].masque };
+  b.disabled = true;
+  try { await api('pack?id=' + id, { method: 'POST', body: JSON.stringify(corps) }); await charger(); }
+  catch (err) { alert(err.message); b.disabled = false; }
+};
+async function preparer() {
+  const metas = [];
+  for (const f of $('#metas').files) {
+    try { for (const m of [].concat(JSON.parse(await f.text()))) metas.push({ ...m, _nom: f.name.replace(/\.json$/i, '') }); }
+    catch { alert(f.name + ' : JSON illisible.'); }
+  }
+  lots = [...$('#pdfs').files].map(f => {
+    const base = f.name.replace(/\.pdf$/i, '');
+    const m = metas.find(x => x.fichier === f.name) || metas.find(x => !x.fichier && x._nom === base) || {};
+    return { f, classe: CLASSES.includes(m.classe) ? m.classe : '', matiere: m.matiere || '', prix: m.prix || '' };
+  });
+  $('#lots').innerHTML = lots.map((l, i) => `<div class="lot" data-i="${i}"><b>${esc(l.f.name)}</b><div class="ligne"><select aria-label="Classe"><option value="">Classe…</option>${CLASSES.map(c => `<option ${c === l.classe ? 'selected' : ''}>${c}</option>`).join('')}</select><input type="text" value="${esc(l.matiere)}" placeholder="Matière" aria-label="Matière"><input type="number" value="${esc(l.prix)}" placeholder="Prix" min="100" step="100" aria-label="Prix"></div><p class="etat"></p></div>`).join('');
+  $('#publier').hidden = !lots.length;
+}
+$('#pdfs').onchange = $('#metas').onchange = preparer;
+
+// Lit le PDF : nombre de pages, images d'aperçu et position des lignes « Par : »
+async function analyser(fichier, avance) {
+  await outils();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await fichier.arrayBuffer()) }).promise;
+  const pos = { c: [255, 255, 255], p: {}, by: null }, images = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    avance(`Lecture de la page ${n} / ${doc.numPages}`);
+    const page = await doc.getPage(n), vue = page.getViewport({ scale: 1 }), H = vue.height, W = vue.width;
+    const mots = (await page.getTextContent()).items.filter(t => t.str.trim());
+    for (const t of mots) {
+      const [, , , , x, y] = t.transform;
+      if (!/^\s*Par\s*(:|$)/.test(t.str) || x < W / 3) continue;
+      const ligne = mots.filter(u => Math.abs(u.transform[5] - y) < 3 && u.transform[4] >= x);
+      const x1 = Math.max(...ligne.map(u => u.transform[4] + u.width)), h = t.height || 10;
+      (pos.p[n - 1] ||= []).push([x, H - y - h * 0.85, x1, H - y + h * 0.28].map(v => Math.round(v * 10) / 10));
+    }
+    if (n <= 2) {
+      const v = page.getViewport({ scale: 80 / 72 }), c = document.createElement('canvas');
+      c.width = v.width; c.height = v.height;
+      const g = c.getContext('2d');
+      await page.render({ canvas: c, canvasContext: g, viewport: v }).promise;
+      const s = v.scale;
+      for (const [x0, y0, x1, y1] of pos.p[n - 1] || []) {
+        const couleur = [...g.getImageData(Math.max(0, (x0 - 8) * s), (y0 + y1) / 2 * s, 1, 1).data].slice(0, 3);
+        if (n === 1) { pos.c = couleur; pos.by = [y0 / H * 100, (W - x1) / W * 100, (y1 - y0) / W * 100 * 0.75].map(a => Math.round(a * 100) / 100); }
+        g.fillStyle = `rgb(${couleur})`; g.fillRect((x0 - 3) * s, (y0 - 2) * s, (x1 - x0 + 6) * s, (y1 - y0 + 4) * s);
+      }
+      images.push(await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.7)));
+    }
+  }
+  return { pages: doc.numPages, pos, images };
+}
+$('#publier').onclick = async () => {
+  $('#publier').disabled = true;
+  for (const ligne of document.querySelectorAll('.lot')) {
+    const l = lots[ligne.dataset.i], etat = ligne.querySelector('.etat');
+    const dire = (t, k = '') => { etat.textContent = t; etat.className = 'etat ' + k; };
+    if (l.fait) continue;
+    const c = ligne.querySelector('select').value, [m, prix] = [...ligne.querySelectorAll('input')].map(i => i.value.trim());
+    if (!c || !m || !(prix >= 100)) { dire('Complétez la classe, la matière et le prix (100 F au minimum).', 'ko'); continue; }
+    try {
+      const a = await analyser(l.f, dire);
+      // même classe et même matière qu'un pack existant : on le remplace
+      const existant = Object.entries(packs).find(([, x]) => slug(x.titre) === slug(`${m} ${c}`));
+      const id = existant ? existant[0] : slug(`n-${c}-${m}`).slice(0, 60);
+      dire('Préparation du PDF…');
+      const pret = await preparerPdf(await l.f.arrayBuffer(), a.pos);
+      if (pret.pdf.length > 25 * 1024 * 1024) throw new Error('PDF trop lourd (25 Mo au maximum) : découpez-le en deux.');
+      dire('Envoi des fichiers…');
+      const envoyer = async (genre, corps) => (await api(`fichier?id=${id}&genre=${genre}`, { method: 'PUT', body: corps })).cle;
+      const pdf = await envoyer('pdf', pret.pdf), img1 = await envoyer('1', a.images[0]), img2 = a.images[1] ? await envoyer('2', a.images[1]) : null;
+      await api('pack?id=' + id, { method: 'POST', body: JSON.stringify({ c, m, prix, p: a.pages, pdf, img1, img2, by: a.pos.by, info: pret.info }) });
+      l.fait = true;
+      dire(`Publié : ${a.pages} pages${Object.keys(a.pos.p).length ? '' : ' (aucune ligne « Par : » trouvée, seul le filigrane portera le nom)'}.`, 'ok');
+    } catch (err) { console.error(err); dire('Échec : ' + err.message, 'ko'); }
+  }
+  await charger().catch(() => {});
+  $('#publier').disabled = false;
+};
+</script>
+</body>
+</html>
