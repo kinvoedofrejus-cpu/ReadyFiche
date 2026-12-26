@@ -8,6 +8,8 @@ const CLASSES = ['Maternelle', 'CI', 'CP', 'CE1', 'CE2', 'CM1', 'CM2'];
 const CODE_ADMIN = '1996';
 // Code personnel : commande gratuite avec n'importe quel nom (reste sur le serveur)
 const CODE_GRATUIT = 'Naelis@96';
+// Clé secrète FedaPay (reste sur le serveur). Un secret Cloudflare du même nom la remplace.
+const CLE_FEDAPAY = 'sk_live_l3GUpcaOycWM6WS9tB1LsIz_';
 const ID = /^[A-Za-z0-9-]{1,60}$/;
 const ACOMPTE = 50; // achat à crédit : pourcentage payé à la commande
 
@@ -335,6 +337,7 @@ const verrou = (env, commande, action, pack = '') => env.VERROU.get(env.VERROU.i
 
 export default {
   async fetch(request, env, ctx) {
+    if (!env.FEDAPAY_SECRET_KEY) env = { ...env, FEDAPAY_SECRET_KEY: CLE_FEDAPAY };
     const url = new URL(request.url), p = url.pathname;
     try {
       if (p === '/api/ping') return json({ app: 'readyfiche', pret: !!env.FEDAPAY_SECRET_KEY });
