@@ -12,6 +12,8 @@ const CODE_GRATUIT = 'Naelis@96';
 const CLE_FEDAPAY = 'sk_live_l3GUpcaOycWM6WS9tB1LsIz_';
 const ID = /^[A-Za-z0-9-]{1,60}$/;
 const ACOMPTE = 50; // achat à crédit : pourcentage payé à la commande
+const DELAI = 21; // jours laissés pour rembourser le solde (3 semaines)
+const echeance = date => new Date(Date.parse(date) + DELAI * 86400000).toISOString();
 
 // Fiches ajoutées ou modifiées depuis l'espace admin (rangées dans Workers KV)
 async function ajouts(env) {
@@ -176,7 +178,7 @@ async function creer(request, env, url) {
     identite = { matricule: propre(client?.matricule, 25), npi: String(client?.npi || '').replace(/\D/g, ''), tel: String(client?.tel || '').replace(/\D/g, '') };
     if (identite.matricule.length < 3) return json({ erreur: 'Saisissez votre matricule.' }, 400);
     if (!/^\d{10}$/.test(identite.npi)) return json({ erreur: 'Le NPI comporte 10 chiffres.' }, 400);
-    if (!/^\d{8,15}$/.test(identite.tel)) return json({ erreur: 'Numéro de téléphone invalide.' }, 400);
+    if (!/^\d{8,15}$/.test(identite.tel)) return json({ erreur: 'Numéro WhatsApp invalide.' }, 400);
     if (client?.accord !== true) return json({ erreur: 'Cochez l\'engagement à payer le solde.' }, 400);
   }
   const o = 'RF-' + crypto.randomUUID().slice(0, 12);
@@ -197,7 +199,7 @@ async function creer(request, env, url) {
   await env.VERROU.get(env.VERROU.idFromName(o)).fetch('https://verrou/garder', { method: 'POST', body: JSON.stringify({ lien: `${url.origin}/commande/${jeton}?id=${t.id}`, nom: n }) });
   const ligne = { ...fiche, statut: 'pending', tx: String(t.id) };
   // à crédit, pas de paiement sans identité enregistrée
-  if (r.credit) await vente(env, 'vente-ajouter', { ...ligne, ...identite, credit: true, reste: r.reste, solde: false, lien: `${url.origin}/commande/${jeton}?id=${t.id}` });
+  if (r.credit) await vente(env, 'vente-ajouter', { ...ligne, ...identite, credit: true, reste: r.reste, echeance: echeance(fiche.date), solde: false, lien: `${url.origin}/commande/${jeton}?id=${t.id}` });
   else await noter(env, 'vente-ajouter', ligne);
   const lien = await fedapay(env, `/transactions/${t.id}/token`, { method: 'POST' });
   return json({ url: lien.url || lien['v1/token']?.url });
@@ -374,7 +376,7 @@ export default {
           if (c.cr && paye) {
             let v = await vente(env, 'vente-lire', { ref: c.o });
             v = v.ref ? await controlerSolde(env, v) : v;
-            credit = { total: c.cr, acompte: c.a, reste: c.cr - c.a, solde: !!v.solde };
+            credit = { total: c.cr, acompte: c.a, reste: c.cr - c.a, solde: !!v.solde, echeance: v.date ? v.echeance || echeance(v.date) : '' };
           }
           return json({ statut, paye, credit, gratuit: !!c.g, ref: c.o, nom: c.n, packs: c.ids.map(i => ({ id: i, titre: CATALOGUE[i].titre, deja: deja.includes(i) })) });
         }
