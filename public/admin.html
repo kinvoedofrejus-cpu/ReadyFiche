@@ -24,6 +24,15 @@ label{display:block;font-weight:600;margin:10px 0 4px}
 code{font-size:.78rem;background:#eef1fc;border-radius:8px;display:block;padding:10px;overflow-x:auto;white-space:pre}
 .chiffres{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:8px}.chiffres div{background:#0a1548;color:#fff;border-radius:12px;padding:10px 12px;font-size:.75rem}.chiffres b{display:block;font-size:1.15rem;color:#ffbc0d}
 .cmd{border-top:1px solid #e3e8fa;padding:9px 0;display:flex;justify-content:space-between;gap:10px;font-size:.82rem}.cmd small{display:block;color:#5a648f;overflow-wrap:anywhere}.cmd>:last-child{text-align:right;white-space:nowrap}.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:5px}.actions a{color:#137a3c;font-weight:600}.actions button{padding:5px 9px;font-size:.75rem}
+.tabs{position:fixed;z-index:25;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:430px;margin:auto;display:grid;grid-template-columns:repeat(5,1fr);background:#d6336c;border-radius:99px;padding:5px;box-shadow:0 14px 34px rgba(214,51,108,.4)}
+.tabs button{position:relative;z-index:1;background:none;border:0;color:#fff;font-size:.74rem;padding:10px 0;transition:color .35s}
+.tabs button[aria-selected=true]{color:#b4235a}
+.pill{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/5);background:#fff;border-radius:99px;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+body.connecte{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+#tous{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));box-shadow:0 8px 20px rgba(10,47,179,.3)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.relance{display:inline-block;background:#1faa59;color:#fff;font-weight:600;text-decoration:none;border-radius:99px;padding:5px 12px;margin-right:8px}
+.relance.tot{background:#ffbc0d;color:#0a1548}
 [hidden]{display:none!important}
 h3{margin-top:14px;font-size:.95rem;color:#ff6b00}
 .pack{display:grid;grid-template-columns:minmax(0,1fr) 84px 92px}.pack span{overflow-wrap:anywhere}.pack input{width:100%}.pack button{padding:9px 6px}
@@ -34,11 +43,12 @@ h3{margin-top:14px;font-size:.95rem;color:#ff6b00}
 <h1>Ready<b>Fiche</b> · espace admin</h1>
 <form class="bloc" id="entree"><h2>Connexion</h2><div class="ligne"><input type="password" id="mdp" placeholder="Code admin" inputmode="numeric" autocomplete="current-password" required><button>Entrer</button></div><p class="etat ko" id="refus"></p></form>
 <div id="espace" hidden>
- <section class="bloc"><h2>Tableau des ventes</h2>
+ <p style="text-align:right;margin:-8px 0 8px"><button type="button" class="alt" id="sortir">Se déconnecter</button></p>
+ <section class="bloc" role="tabpanel" data-vue="ventes"><h2>Tableau des ventes</h2>
   <div class="chiffres" id="chiffres"></div>
-  <div class="ligne" style="margin:10px 0"><select id="filtre" aria-label="Filtrer les commandes"><option value="approved">Ventes payées</option><option value="gratuit">Commandes gratuites</option><option value="attente">Non payées</option><option value="credit">Crédits à solder</option><option value="">Toutes</option></select><button class="alt" id="actualiser">Actualiser</button><button class="alt" id="exporter">Exporter (Excel)</button></div>
+  <div class="ligne" style="margin:10px 0"><select id="filtre" aria-label="Filtrer les commandes"><option value="approved">Ventes payées</option><option value="gratuit">Commandes gratuites</option><option value="attente">Non payées</option><option value="credit">Crédits à solder</option><option value="retard">Crédits en retard</option><option value="">Toutes</option></select><button class="alt" id="actualiser">Actualiser</button><button class="alt" id="exporter">Exporter (Excel)</button></div>
   <div id="ventes"></div><p class="etat" id="vbilan" role="status"></p></section>
- <section class="bloc"><h2>Déposer des fiches</h2>
+ <section class="bloc" role="tabpanel" data-vue="depot" hidden><h2>Déposer des fiches</h2>
   <label for="pdfs">Fichiers PDF</label><input type="file" id="pdfs" accept="application/pdf,.pdf" multiple>
   <label for="metas">Fichiers méta JSON</label><input type="file" id="metas" accept="application/json,.json" multiple>
   <p class="etat">Chaque JSON est associé au PDF de même nom, ou au nom indiqué dans « fichier ». Sans JSON, remplissez les champs à la main.</p>
@@ -47,14 +57,15 @@ h3{margin-top:14px;font-size:.95rem;color:#ff6b00}
   <div id="lots"></div>
   <button id="publier" hidden style="margin-top:10px">Publier</button>
  </section>
- <section class="bloc"><h2>Débloquer une commande</h2><p class="etat">Si un client a perdu son fichier, saisissez son numéro de commande (RF-…). Il figure sur sa page de téléchargement et dans la transaction FedaPay. Vous obtenez son lien, à lui renvoyer.</p><div class="ligne" style="margin-top:8px"><input type="text" id="ref" placeholder="RF-…" aria-label="Numéro de commande"><button id="debloquer">Débloquer</button></div><p class="etat" id="rep" role="status"></p><div id="retour" hidden><code id="lien"></code><button id="copier" style="margin-top:8px">Copier le lien</button></div></section>
- <section class="bloc"><h2>Codes de réduction</h2><p class="etat">Le client saisit le code avant de payer. 100 % = gratuit. Un code « crédit » lui permet de payer 50 % et de recevoir toutes les fiches.</p>
+ <section class="bloc" role="tabpanel" data-vue="deblocage" hidden><h2>Débloquer une commande</h2><p class="etat">Si un client a perdu son fichier, saisissez son numéro de commande (RF-…). Il figure sur sa page de téléchargement et dans la transaction FedaPay. Vous obtenez son lien, à lui renvoyer.</p><div class="ligne" style="margin-top:8px"><input type="text" id="ref" placeholder="RF-…" aria-label="Numéro de commande"><button id="debloquer">Débloquer</button></div><p class="etat" id="rep" role="status"></p><div id="retour" hidden><code id="lien"></code><button id="copier" style="margin-top:8px">Copier le lien</button></div></section>
+ <section class="bloc" role="tabpanel" data-vue="codes" hidden><h2>Codes de réduction</h2><p class="etat">Le client saisit le code avant de payer. 100 % = gratuit. Un code « crédit » lui permet de payer 50 % et de recevoir toutes les fiches ; le solde se rembourse dans les 3 semaines.</p>
   <div class="ligne" style="margin-top:8px"><input type="text" id="cnom" placeholder="Code (ex. NOEL20)" aria-label="Code" maxlength="20" autocapitalize="characters"><select id="ctype" aria-label="Type"><option value="pct">Réduction en %</option><option value="fixe">Réduction en F</option><option value="credit">Crédit (acompte 50 %)</option></select><input type="number" id="cval" placeholder="Valeur" min="1" aria-label="Valeur" style="width:100px"></div>
   <div class="ligne" style="margin-top:8px"><input type="number" id="cmax" placeholder="Utilisations max" min="1" aria-label="Nombre d'utilisations maximum" style="width:170px"><label for="cfin" style="margin:0">Valable jusqu'au</label><input type="date" id="cfin"><button id="creer">Créer le code</button></div>
   <p class="etat">Laissez « utilisations » et « date » vides pour un code sans limite.</p><p class="etat" id="cbilan" role="status"></p><div id="codes"></div></section>
- <section class="bloc"><h2>Prix des fiches (F CFA)</h2><p class="etat">Modifiez les montants, puis enregistrez.</p><div id="liste"></div><button id="tous" style="margin-top:12px;width:100%">Enregistrer les prix</button><p class="etat" id="bilan" role="status"></p></section>
+ <section class="bloc" role="tabpanel" data-vue="prix" hidden><h2>Prix des fiches (F CFA)</h2><p class="etat">Modifiez les montants, puis enregistrez.</p><div id="liste"></div><button id="tous" style="margin-top:12px;width:100%">Enregistrer les prix</button><p class="etat" id="bilan" role="status"></p></section>
 </div>
 </main>
+<nav class="tabs" id="onglets" role="tablist" aria-label="Rubriques admin" hidden><span class="pill" id="pill"></span><button type="button" role="tab" data-onglet="ventes" aria-selected="true">Ventes</button><button type="button" role="tab" data-onglet="depot" aria-selected="false">Dépôt</button><button type="button" role="tab" data-onglet="prix" aria-selected="false">Prix</button><button type="button" role="tab" data-onglet="codes" aria-selected="false">Codes</button><button type="button" role="tab" data-onglet="deblocage" aria-selected="false">Déblocage</button></nav>
 <script type="module">
 // bibliothèques PDF chargées seulement au moment de publier
 let pdfjs, preparerPdf;
@@ -73,7 +84,9 @@ const demo = location.protocol === 'file:' ? {"CE1-0": {"prix": 3500, "titre": "
 const demoCodes = [];
 const demoVentes = [
   { ref: 'RF-exemple-1', date: new Date().toISOString(), nom: 'Exemple Client', packs: ['Mathématique CE1', 'EST CE1'], total: 5000, montant: 4000, code: 'NOEL20', statut: 'approved' },
-  { ref: 'RF-exemple-2', date: new Date().toISOString(), nom: 'Exemple en attente', packs: ['EPS CI'], total: 500, montant: 500, code: '', statut: 'pending' }];
+  { ref: 'RF-exemple-2', date: new Date().toISOString(), nom: 'Exemple en attente', packs: ['EPS CI'], total: 500, montant: 500, code: '', statut: 'pending' },
+  { ref: 'RF-exemple-3', date: new Date(Date.now() - 30 * 86400000).toISOString(), nom: 'Exemple en retard', packs: ['Mathématique CI', 'EST CI'], total: 3500, montant: 1750, reste: 1750, credit: true, solde: false, tel: '0100000000', matricule: 'M-000', npi: '0000000000', lien: '', code: 'CREDIT1', statut: 'approved' },
+  { ref: 'RF-exemple-4', date: new Date(Date.now() - 7 * 86400000).toISOString(), nom: 'Exemple à rappeler', packs: ['EPS CI'], total: 1500, montant: 750, reste: 750, credit: true, solde: false, tel: '0100000000', matricule: 'M-001', npi: '0000000000', lien: '', code: 'CREDIT2', statut: 'approved' }];
 async function api(chemin, init = {}) {
   if (demo) {
     if (chemin === 'ventes') return demoVentes;
@@ -108,18 +121,28 @@ const jour = d => new Date(d).toLocaleDateString('fr-CA', { timeZone: 'Africa/Po
 const quand = d => new Date(d).toLocaleString('fr-FR', { timeZone: 'Africa/Porto-Novo', dateStyle: 'short', timeStyle: 'short' });
 const etatVente = v => v.statut !== 'approved' ? (v.statut === 'pending' ? 'En attente' : 'Non abouti') : v.credit && !v.solde ? 'Acompte payé' : v.montant ? 'Payé' : 'Gratuit';
 const doit = v => v.credit && v.statut === 'approved' && !v.solde;
+// le solde se rembourse dans les 3 semaines
+const limite = v => v.echeance || new Date(Date.parse(v.date) + 21 * 86400000).toISOString();
+const dateSeule = d => new Date(d).toLocaleDateString('fr-FR', { timeZone: 'Africa/Porto-Novo' });
+const retard = v => doit(v) ? Math.max(0, Math.round((Date.parse(jour(Date.now())) - Date.parse(jour(limite(v)))) / 86400000)) : 0;
 // argent réellement reçu : acompte à la commande, solde à sa date de règlement
 const recettes = () => registre.filter(v => v.statut === 'approved' && v.montant).flatMap(v => [{ date: v.date, montant: v.montant }, ...(v.solde ? [{ date: v.soldeDate, montant: v.reste, suite: true }] : [])]);
-const filtrees = () => registre.filter(v => { const k = $('#filtre').value; if (k === 'credit') return doit(v); return !k || (k === 'approved' ? v.statut === 'approved' && v.montant : k === 'gratuit' ? v.statut === 'approved' && !v.montant : v.statut !== 'approved'); });
-function whatsapp(v) {
+const filtrees = () => registre.filter(v => { const k = $('#filtre').value; if (k === 'credit') return doit(v); if (k === 'retard') return retard(v) > 0; return !k || (k === 'approved' ? v.statut === 'approved' && v.montant : k === 'gratuit' ? v.statut === 'approved' && !v.montant : v.statut !== 'approved'); });
+// relance WhatsApp avec le numéro MoMo de dépôt : rappel avant l'échéance, relance après
+function relance(v) {
   const t = v.tel.length === 10 || v.tel.length === 8 ? '229' + v.tel : v.tel;
-  const msg = `Bonjour ${v.nom}, il vous reste ${f(v.reste)} à payer sur votre commande ReadyFiche ${v.ref}. Vous pouvez régler ici : ${v.lien}`;
+  const reste = Math.round((Date.parse(jour(limite(v))) - Date.parse(jour(Date.now()))) / 86400000);
+  const delai = reste > 1 ? `dans ${reste} jours` : reste === 1 ? 'demain' : 'aujourd\'hui';
+  const debut = retard(v)
+    ? `le délai de 3 semaines pour votre commande ReadyFiche ${v.ref} est dépassé. Il vous reste ${f(v.reste)} à payer.`
+    : `petit rappel pour votre commande ReadyFiche ${v.ref} : il vous reste ${f(v.reste)} à payer avant le ${dateSeule(limite(v))} (${delai}).`;
+  const msg = `Bonjour ${v.nom}, ${debut}\n\nVeuillez faire le dépôt par MTN MoMo au :\n0166661846\nKINVOEDO FREJUS SEDJRO ENAGNON\n\nPuis envoyez-moi la preuve du dépôt. Merci.`;
   return `https://wa.me/${t}?text=${encodeURIComponent(msg)}`;
 }
 function identite(v) {
-  return `<small>Tél. ${esc(v.tel)}${v.matricule ? ' · Matricule ' + esc(v.matricule) : ''}${v.npi ? ' · NPI ' + esc(v.npi) : ''}</small>
-  <small>${v.solde ? 'Solde réglé le ' + quand(v.soldeDate) : v.statut === 'approved' ? 'Reste à payer : ' + f(v.reste) : 'Acompte non payé'}</small>
-  <span class="actions">${doit(v) ? `<a href="${esc(whatsapp(v))}" target="_blank" rel="noopener">Relancer sur WhatsApp</a><button class="alt" data-solde="regle" data-ref="${esc(v.ref)}">Solde reçu</button>` : ''}${v.solde && (v.npi || v.matricule) ? `<button class="alt" data-solde="effacer" data-ref="${esc(v.ref)}">Effacer NPI et matricule</button>` : ''}</span>`;
+  return `<small>WhatsApp ${esc(v.tel)}${v.matricule ? ' · Matricule ' + esc(v.matricule) : ''}${v.npi ? ' · NPI ' + esc(v.npi) : ''}</small>
+  <small>${v.solde ? 'Solde réglé le ' + quand(v.soldeDate) : v.statut === 'approved' ? 'Reste à payer : ' + f(v.reste) + (retard(v) ? ` · <b class="ko">En retard de ${retard(v)} jour${retard(v) > 1 ? 's' : ''}</b>` : ' · avant le ' + dateSeule(limite(v))) : 'Acompte non payé'}</small>
+  <span class="actions">${doit(v) ? `<button class="alt" data-solde="regle" data-ref="${esc(v.ref)}">Solde reçu</button>` : ''}${v.solde && (v.npi || v.matricule) ? `<button class="alt" data-solde="effacer" data-ref="${esc(v.ref)}">Effacer NPI et matricule</button>` : ''}</span>`;
 }
 $('#ventes').onclick = async e => {
   const b = e.target.closest('[data-solde]'); if (!b) return;
@@ -131,9 +154,9 @@ function montrerVentes() {
   const payees = recettes(), auj = jour(Date.now()), somme = l => l.reduce((s, v) => s + v.montant, 0);
   $('#chiffres').innerHTML = [['Aujourd\'hui', payees.filter(v => jour(v.date) === auj)], ['Ce mois', payees.filter(v => jour(v.date).slice(0, 7) === auj.slice(0, 7))], ['Total', payees]]
     .map(([t, l]) => { const n = l.filter(v => !v.suite).length; return `<div>${t}<b>${f(somme(l))}</b>${n} vente${n > 1 ? 's' : ''}</div>`; }).join('')
-    + `<div>Reste dû<b>${f(registre.filter(doit).reduce((s, v) => s + v.reste, 0))}</b>${registre.filter(doit).length} crédit(s)</div>`;
+    + `<div>Reste dû<b>${f(registre.filter(doit).reduce((s, v) => s + v.reste, 0))}</b>${registre.filter(doit).length} crédit(s), ${registre.filter(v => retard(v) > 0).length} en retard</div>`;
   const l = filtrees();
-  $('#ventes').innerHTML = l.slice(0, 100).map(v => `<div class="cmd"><div><b>${esc(v.nom)}</b><small>${quand(v.date)} · ${esc(v.ref)}</small><small>${esc(v.packs.join(', '))}</small>${v.credit ? identite(v) : ''}</div><div><b>${f(v.montant + (v.solde ? v.reste : 0))}</b><small class="${v.statut === 'approved' ? 'ok' : ''}">${etatVente(v)}${v.code ? ' · ' + esc(v.code) : ''}</small></div></div>`).join('') || '<p class="etat">Aucune commande à afficher.</p>';
+  $('#ventes').innerHTML = l.slice(0, 100).map(v => `<div class="cmd"><div>${doit(v) ? `<a class="relance ${retard(v) ? '' : 'tot'}" href="${esc(relance(v))}" target="_blank" rel="noopener" aria-label="${retard(v) ? 'Relancer' : 'Rappeler'} ${esc(v.nom)} sur WhatsApp">${retard(v) ? 'Relancer' : 'Rappeler'}</a>` : ''}<b>${esc(v.nom)}</b><small>${quand(v.date)} · ${esc(v.ref)}</small><small>${esc(v.packs.join(', '))}</small>${v.credit ? identite(v) : ''}</div><div><b>${f(v.montant + (v.solde ? v.reste : 0))}</b><small class="${v.statut === 'approved' ? 'ok' : ''}">${etatVente(v)}${v.code ? ' · ' + esc(v.code) : ''}</small></div></div>`).join('') || '<p class="etat">Aucune commande à afficher.</p>';
   $('#vbilan').textContent = l.length > 100 ? `Les 100 dernières sur ${l.length}. L'export les contient toutes.` : '';
 }
 async function chargerVentes() { registre = await api('ventes'); montrerVentes(); }
@@ -142,7 +165,7 @@ $('#actualiser').onclick = () => chargerVentes().catch(e => { $('#vbilan').textC
 $('#exporter').onclick = () => {
   // l'apostrophe empêche Excel d'exécuter un nom commençant par = + - @
   const c = t => '"' + String(t).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"';
-  const lignes = [['Date', 'Commande', 'Client', 'Packs', 'Prix', 'Montant reçu', 'Reste dû', 'Code', 'État', 'Téléphone', 'Matricule', 'NPI'], ...filtrees().map(v => [quand(v.date), v.ref, v.nom, v.packs.join(', '), v.total, v.statut === 'approved' ? v.montant + (v.solde ? v.reste : 0) : 0, doit(v) ? v.reste : 0, v.code, etatVente(v), v.tel || '', v.matricule || '', v.npi || ''])];
+  const lignes = [['Date', 'Commande', 'Client', 'Packs', 'Prix', 'Montant reçu', 'Reste dû', 'Échéance', 'Code', 'État', 'WhatsApp', 'Matricule', 'NPI'], ...filtrees().map(v => [quand(v.date), v.ref, v.nom, v.packs.join(', '), v.total, v.statut === 'approved' ? v.montant + (v.solde ? v.reste : 0) : 0, doit(v) ? v.reste : 0, v.credit ? dateSeule(limite(v)) : '', v.code, etatVente(v), v.tel || '', v.matricule || '', v.npi || ''])];
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + lignes.map(l => l.map(c).join(';')).join('\r\n')], { type: 'text/csv' }));
   a.download = `ventes-readyfiche-${jour(Date.now())}.csv`; a.click();
@@ -187,9 +210,21 @@ $('#tous').onclick = async () => {
 };
 $('#entree').onsubmit = async e => {
   e.preventDefault(); mdp = $('#mdp').value; $('#refus').textContent = '';
-  try { await charger(); await chargerCodes(); await chargerVentes(); $('#entree').hidden = true; $('#espace').hidden = false; }
-  catch (err) { $('#refus').textContent = err.message; }
+  try { await charger(); await chargerCodes(); await chargerVentes(); garder(mdp); $('#entree').hidden = true; $('#espace').hidden = false; $('#onglets').hidden = false; document.body.classList.add('connecte'); ouvrir(location.hash.slice(1)); }
+  catch (err) { $('#refus').textContent = err.message; if (/code/i.test(err.message)) garder(''); }
 };
+function ouvrir(vue) {
+  const l = [...document.querySelectorAll('[data-onglet]')], i = Math.max(0, l.findIndex(b => b.dataset.onglet === vue));
+  l.forEach((b, n) => b.setAttribute('aria-selected', n === i));
+  for (const x of document.querySelectorAll('[data-vue]')) x.hidden = x.dataset.vue !== l[i].dataset.onglet;
+  $('#pill').style.transform = `translateX(${i * 100}%)`;
+  history.replaceState(null, '', '#' + l[i].dataset.onglet);
+  scrollTo(0, 0);
+}
+$('#onglets').onclick = e => { const b = e.target.closest('[data-onglet]'); if (b) ouvrir(b.dataset.onglet); };
+function lire() { try { return localStorage.getItem('rf-admin') || ''; } catch { return ''; } }
+function garder(code) { try { code ? localStorage.setItem('rf-admin', code) : localStorage.removeItem('rf-admin'); } catch {} }
+$('#sortir').onclick = () => { garder(''); location.reload(); };
 $('#liste').onclick = async e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const l = b.closest('.pack'), id = l.dataset.id;
@@ -273,6 +308,7 @@ $('#publier').onclick = async () => {
   await charger().catch(() => {});
   $('#publier').disabled = false;
 };
+if (lire()) { $('#mdp').value = lire(); $('#entree').requestSubmit(); }
 </script>
 </body>
 </html>
